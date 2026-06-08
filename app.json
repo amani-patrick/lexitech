@@ -1,0 +1,37 @@
+{
+  "expo": {
+    "name": "LexiTech Dictionary",
+    "slug": "lexitech-dictionary",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "scheme": "lexitech",
+    "userInterfaceStyle": "light",
+    "newArchEnabled": true,
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.lexitech.dictionary"
+    },
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#005bbf"
+      },
+      "package": "com.lexitech.dictionary"
+    },
+    "web": {
+      "bundler": "metro",
+      "output": "static"
+    },
+    "plugins": [
+      "expo-router",
+      [
+        "expo-av",
+        {
+          "microphonePermission": false
+        }
+      ]
+    ],
+    "experiments": {
+      "typedRoutes": true
+    }
+  }
+}
