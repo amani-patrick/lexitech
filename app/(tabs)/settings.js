@@ -4,44 +4,35 @@ import {
   StyleSheet,
   ScrollView,
   TouchableOpacity,
-  Alert,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import AppHeader from '../../components/AppHeader';
 import { Colors, Spacing, BorderRadius, Typography } from '../../utils/theme';
-import { getSearchHistory } from '../../utils/storage';
+import { confirmDestructive, showAlert } from '../../utils/confirm';
 import { useDrawer } from '../../context/DrawerContext';
-import { useState, useCallback } from 'react';
+import { useCallback } from 'react';
 import { useFocusEffect } from '@react-navigation/native';
 
 export default function SettingsScreen() {
-  const { clearHistory } = useDrawer();
-  const [historyCount, setHistoryCount] = useState(0);
+  const { clearHistory, refreshHistory, history } = useDrawer();
+  const historyCount = history.length;
 
   useFocusEffect(
     useCallback(() => {
-      getSearchHistory().then((h) => setHistoryCount(h.length));
-    }, [])
+      refreshHistory();
+    }, [refreshHistory])
   );
 
   const handleClearHistory = () => {
-    Alert.alert(
-      'Clear Search History',
-      `This will permanently delete ${historyCount} item${historyCount === 1 ? '' : 's'}.`,
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Clear',
-          style: 'destructive',
-          onPress: async () => {
-            await clearHistory();
-            setHistoryCount(0);
-            Alert.alert('Done', 'Search history cleared.');
-          },
-        },
-      ]
-    );
+    confirmDestructive({
+      title: 'Clear Search History',
+      message: `This will permanently delete ${historyCount} item${historyCount === 1 ? '' : 's'}.`,
+      onConfirm: async () => {
+        await clearHistory();
+        showAlert('Done', 'Search history cleared.');
+      },
+    });
   };
 
   return (

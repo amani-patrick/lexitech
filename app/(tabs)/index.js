@@ -13,12 +13,13 @@ import { useFocusEffect } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import AppHeader from '../../components/AppHeader';
-import { Colors, Typography, Spacing, BorderRadius } from '../../utils/theme';
+import { Colors, Typography, Spacing, BorderRadius, InputStyles } from '../../utils/theme';
 import { useDrawer } from '../../context/DrawerContext';
 import { useWordSearch } from '../../hooks/useWordSearch';
 
 export default function SearchScreen() {
   const [query, setQuery] = useState('');
+  const [isFocused, setIsFocused] = useState(false);
   const { history, refreshHistory } = useDrawer();
   const recentSearches = history.slice(0, 6);
   const { searchWord, loading, error, clearError } = useWordSearch({ refreshHistory });
@@ -49,11 +50,11 @@ export default function SearchScreen() {
         </View>
 
         <View style={styles.searchContainer}>
-          <View style={[styles.searchBox, query.length > 0 && styles.searchBoxFocused]}>
+          <View style={[styles.searchBox, (isFocused || query.length > 0) && styles.searchBoxFocused]}>
             <Ionicons
               name="search"
               size={20}
-              color={query.length > 0 ? Colors.primary : Colors.outline}
+              color={isFocused || query.length > 0 ? Colors.primary : Colors.outline}
               style={styles.searchIcon}
             />
             <TextInput
@@ -65,10 +66,13 @@ export default function SearchScreen() {
                 setQuery(t);
                 clearError();
               }}
+              onFocus={() => setIsFocused(true)}
+              onBlur={() => setIsFocused(false)}
               onSubmitEditing={() => handleSearch()}
               returnKeyType="search"
               autoCapitalize="none"
               autoCorrect={false}
+              underlineColorAndroid="transparent"
             />
             {query.length > 0 && (
               <TouchableOpacity onPress={() => setQuery('')} hitSlop={8}>
@@ -169,8 +173,11 @@ const styles = StyleSheet.create({
   searchInput: {
     flex: 1,
     ...Typography.bodyLg,
+    ...InputStyles.flat,
     color: Colors.onSurface,
     padding: 0,
+    margin: 0,
+    minHeight: Platform.OS === 'web' ? 24 : undefined,
   },
   errorText: {
     ...Typography.labelSm,

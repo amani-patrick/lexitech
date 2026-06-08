@@ -10,7 +10,7 @@ import {
   Image,
 } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import AppHeader from '../../../components/AppHeader';
@@ -26,6 +26,12 @@ import {
 import { saveWord, unsaveWord, isWordSaved, addToHistory } from '../../../utils/storage';
 import { useDrawer } from '../../../context/DrawerContext';
 import { useWordSearch } from '../../../hooks/useWordSearch';
+import {
+  pausePronunciation,
+  playPronunciation,
+  resumePronunciation,
+  stopPronunciation,
+} from '../../../utils/pronunciation';
 
 export default function WordDetailScreen() {
   const { word, data, notFound } = useLocalSearchParams();
@@ -40,7 +46,6 @@ export default function WordDetailScreen() {
   const [selectedAudioIndex, setSelectedAudioIndex] = useState(0);
   const [audioState, setAudioState] = useState('idle');
   const [audioError, setAudioError] = useState(false);
-  const soundRef = useRef(null);
 
   const loadWord = useCallback(async (w) => {
     setLoading(true);
@@ -129,24 +134,17 @@ export default function WordDetailScreen() {
     if (wordData) checkSaved();
   }, [wordData]);
 
-  useEffect(() => () => { stopAudio(); }, []);
+  useEffect(() => {
+    setAudioError(false);
+    setAudioState('idle');
+    setSelectedAudioIndex(0);
+    stopPronunciation();
+  }, [word]);
+
+  useEffect(() => () => { stopPronunciation(); }, []);
 
   const checkSaved = async () => {
     setSaved(await isWordSaved(wordData?.word || word));
-  };
-
-  const stopAudio = async () => {
-    if (!soundRef.current) return;
-    try {
-      if (Platform.OS === 'web') {
-        await soundRef.current.unloadAsync?.();
-      } else {
-        await soundRef.current.stopAsync?.();
-        await soundRef.current.unloadAsync?.();
-      }
-    } catch {}
-    soundRef.current = null;
-    setAudioState('idle');
   };
 
   const handleToggleSave = async () => {
@@ -175,60 +173,50 @@ export default function WordDetailScreen() {
 
     if (audioState === 'playing') {
       try {
-        if (Platform.OS === 'web') soundRef.current?.media?.pause();
-        else await soundRef.current?.pauseAsync();
+        await pausePronunciation();
         setAudioState('paused');
       } catch {
-        await stopAudio();
+        await stopPronunciation();
+        setAudioState('idle');
       }
       return;
     }
 
-    if (audioState === 'paused' && soundRef.current) {
+    if (audioState === 'paused') {
       try {
-        await soundRef.current.playAsync();
+        await resumePronunciation();
         setAudioState('playing');
         setAudioError(false);
+        return;
       } catch {
         setAudioError(true);
-        await stopAudio();
+        await stopPronunciation();
+        setAudioState('idle');
+        return;
       }
-      return;
     }
 
-    await stopAudio();
     setAudioError(false);
     const src = audioUrls[selectedAudioIndex]?.url || audioUrls[0].url;
 
     try {
-      if (Platform.OS === 'web') {
-        const media = new window.Audio(src);
-        const wrapper = {
-          media,
-          unloadAsync: async () => { media.pause(); media.currentTime = 0; },
-          playAsync: async () => media.play(),
-        };
-        media.onended = () => setAudioState('idle');
-        soundRef.current = wrapper;
-        await wrapper.playAsync();
-      } else {
-        const AV = await import('expo-av');
-        const { sound } = await AV.Audio.Sound.createAsync({ uri: src });
-        soundRef.current = sound;
-        sound.setOnPlaybackStatusUpdate((status) => {
-          if (status.didJustFinish) setAudioState('idle');
-        });
-        await sound.playAsync();
-      }
+      await playPronunciation(src, {
+        onFinish: () => setAudioState('idle'),
+        onError: () => {
+          setAudioError(true);
+          setAudioState('idle');
+        },
+      });
       setAudioState('playing');
     } catch {
       setAudioError(true);
-      await stopAudio();
+      setAudioState('idle');
     }
   };
 
   const handleSynonymPress = async (syn) => {
-    await stopAudio();
+    await stopPronunciation();
+    setAudioState('idle');
     await searchWord(syn);
   };
 
@@ -309,7 +297,13 @@ export default function WordDetailScreen() {
               <TouchableOpacity
                 key={item.url}
                 style={[styles.dialectChip, selectedAudioIndex === idx && styles.dialectChipActive]}
-                onPress={() => { setSelectedAudioIndex(idx); if (audioState !== 'idle') stopAudio(); }}
+                onPress={() => {
+                  setSelectedAudioIndex(idx);
+                  if (audioState !== 'idle') {
+                    stopPronunciation();
+                    setAudioState('idle');
+                  }
+                }}
               >
                 <Text style={[styles.dialectText, selectedAudioIndex === idx && styles.dialectTextActive]}>
                   {item.label}

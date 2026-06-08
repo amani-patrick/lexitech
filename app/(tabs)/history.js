@@ -4,7 +4,6 @@ import {
   StyleSheet,
   FlatList,
   TouchableOpacity,
-  Alert,
   ActivityIndicator,
   ImageBackground,
 } from 'react-native';
@@ -16,30 +15,28 @@ import AppHeader from '../../components/AppHeader';
 import { HistoryLoadingSkeleton } from '../../components/LoadingSkeleton';
 import { Colors, Typography, Spacing, BorderRadius } from '../../utils/theme';
 import { Images } from '../../utils/images';
-import { getSearchHistory } from '../../utils/storage';
+import { confirmDestructive } from '../../utils/confirm';
 import { useDrawer } from '../../context/DrawerContext';
 import { useWordSearch } from '../../hooks/useWordSearch';
 
 export default function HistoryScreen() {
-  const [history, setHistory] = useState([]);
   const [loading, setLoading] = useState(true);
   const [searchingWord, setSearchingWord] = useState(null);
   const [listError, setListError] = useState(null);
-  const { refreshHistory, clearHistory } = useDrawer();
+  const { history, refreshHistory, clearHistory } = useDrawer();
   const { searchWord } = useWordSearch({ refreshHistory });
 
   useFocusEffect(
     useCallback(() => {
       loadHistory();
-    }, [])
+    }, [refreshHistory])
   );
 
   const loadHistory = async () => {
     setLoading(true);
     setListError(null);
     try {
-      const h = await getSearchHistory();
-      setHistory(h);
+      await refreshHistory();
     } catch {
       setListError('Could not load search history.');
     } finally {
@@ -56,17 +53,11 @@ export default function HistoryScreen() {
   };
 
   const handleClearHistory = () => {
-    Alert.alert('Clear History', 'Are you sure you want to clear all search history?', [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Clear',
-        style: 'destructive',
-        onPress: async () => {
-          await clearHistory();
-          setHistory([]);
-        },
-      },
-    ]);
+    confirmDestructive({
+      title: 'Clear History',
+      message: 'Are you sure you want to clear all search history?',
+      onConfirm: clearHistory,
+    });
   };
 
   const renderItem = ({ item, index }) => (

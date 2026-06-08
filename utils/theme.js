@@ -1,3 +1,5 @@
+import { Platform } from 'react-native';
+
 export const Colors = {
   primary: '#005bbf',
   primaryContainer: '#1a73e8',
@@ -66,4 +68,22 @@ export const BorderRadius = {
   lg: 16,
   xl: 24,
   full: 9999,
+};
+
+/** Removes the native browser input chrome on web (nested border/outline on focus). */
+export const InputStyles = {
+  flat: Platform.select({
+    web: {
+      outlineStyle: 'none',
+      outlineWidth: 0,
+      borderWidth: 0,
+      borderStyle: 'solid',
+      borderColor: 'transparent',
+      backgroundColor: 'transparent',
+      boxShadow: 'none',
+      appearance: 'none',
+      WebkitAppearance: 'none',
+    },
+    default: {},
+  }),
 };

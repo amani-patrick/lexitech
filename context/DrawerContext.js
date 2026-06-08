@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { clearSearchHistory, getSearchHistory } from '../utils/storage';
 
 const DrawerContext = createContext(null);
@@ -6,14 +6,20 @@ const DrawerContext = createContext(null);
 export function DrawerProvider({ children }) {
   const [isOpen, setIsOpen] = useState(false);
   const [history, setHistory] = useState([]);
+  const historyRevisionRef = useRef(0);
 
   const refreshHistory = useCallback(async () => {
+    const revisionAtStart = historyRevisionRef.current;
     const items = await getSearchHistory();
+    if (revisionAtStart !== historyRevisionRef.current) {
+      return items;
+    }
     setHistory(items);
     return items;
   }, []);
 
   const clearHistory = useCallback(async () => {
+    historyRevisionRef.current += 1;
     await clearSearchHistory();
     setHistory([]);
     return [];
